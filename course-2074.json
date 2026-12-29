@@ -2,8 +2,8 @@
   "schema": 1,
   "courseId": 2074,
   "repository": "LearningOS/2026a-oscamp-base-datongyi",
-  "commit": "9dcf6ddc3788cbd035875a9f5f4b2b93f39bb779",
-  "score": 24,
+  "commit": "2fb261c91f651fdb786d3da13aa1608dfb0adb68",
+  "score": 34,
   "totalScore": 100,
   "exercises": [
     {
@@ -51,16 +51,16 @@
     {
       "name": "free_list_allocator",
       "max": 5,
-      "score": 0,
-      "status": "fail",
-      "exitCode": 101
+      "score": 5,
+      "status": "pass",
+      "exitCode": 0
     },
     {
       "name": "syscall_wrapper",
       "max": 5,
-      "score": 0,
-      "status": "fail",
-      "exitCode": 101
+      "score": 5,
+      "status": "pass",
+      "exitCode": 0
     },
     {
       "name": "fd_table",
@@ -176,9 +176,9 @@
     }
   ],
   "student": "datongyi",
-  "runId": "52467670657",
+  "runId": "52537859618",
   "runAttempt": "1",
   "upload": {
-    "status": "accepted"
+    "status": "pending"
   }
 }
