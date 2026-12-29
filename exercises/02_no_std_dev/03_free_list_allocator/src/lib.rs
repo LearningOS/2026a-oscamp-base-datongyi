@@ -108,30 +108,89 @@ unsafe impl GlobalAlloc for FreeListAllocator {
         let size = layout.size().max(core::mem::size_of::<FreeBlock>());
         let align = layout.align().max(core::mem::align_of::<FreeBlock>());
 
-        // TODO: Step 1 — traverse free_list, find a suitable block (first-fit)
-        //
-        // Hints:
-        // - Use prev_ptr and curr to traverse the list
-        // - Check if curr address satisfies align, and (*curr).size >= size
-        // - If found, remove it from the list (update prev's next or the free_list head)
-        // - Return curr as *mut u8
+        let mut prev: *mut FreeBlock = null_mut();
+        let mut curr = self.free_list_head();
+        while !curr.is_null() {
+            let addr = curr as usize;
+            let block_size = (*curr).size;
+            if addr % align == 0 && block_size > size {
+                let next = (*curr).next;
+                let remainder = block_size - size;
+                if remainder >= core::mem::size_of::<FreeBlock>()
+                    && (addr + size) % core::mem::align_of::<FreeBlock>() == 0
+                {
+                    let split = (addr + size) as *mut FreeBlock;
+                    split.write(FreeBlock {
+                        size: remainder,
+                        next,
+                    });
+                    if prev.is_null() {
+                        self.set_free_list_head(split);
+                    } else {
+                        (*prev).next = split;
+                    }
+                } else if prev.is_null() {
+                    self.set_free_list_head(next);
+                } else {
+                    (*prev).next = next;
+                }
+                return curr as *mut u8;
+            }
+            prev = curr;
+            curr = (*curr).next;
+        }
 
-        // TODO: Step 2 — no suitable block in free_list, allocate from bump region
-        //
-        // Same logic as 02_bump_allocator's alloc
-        todo!()
+        let mut current = self.bump_next.load(core::sync::atomic::Ordering::SeqCst);
+        loop {
+            let aligned = match current.checked_add(align - 1) {
+                Some(v) => v & !(align - 1),
+                None => return null_mut(),
+            };
+            let end = match aligned.checked_add(size) {
+                Some(v) if v <= self.heap_end => v,
+                _ => return null_mut(),
+            };
+            match self.bump_next.compare_exchange(
+                current,
+                end,
+                core::sync::atomic::Ordering::SeqCst,
+                core::sync::atomic::Ordering::SeqCst,
+            ) {
+                Ok(_) => return aligned as *mut u8,
+                Err(actual) => current = actual,
+            }
+        }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         let size = layout.size().max(core::mem::size_of::<FreeBlock>());
+        let new_block = ptr as *mut FreeBlock;
+        let new_addr = new_block as usize;
 
-        // TODO: Insert the freed block at the head of free_list
-        //
-        // Steps:
-        // 1. Cast ptr to *mut FreeBlock
-        // 2. Write FreeBlock { size, next: current list head }
-        // 3. Update free_list head to ptr
-        todo!()
+        let mut prev: *mut FreeBlock = null_mut();
+        let mut curr = self.free_list_head();
+
+        while !curr.is_null() && (curr as usize) < new_addr {
+            prev = curr;
+            curr = (*curr).next;
+        }
+
+        new_block.write(FreeBlock { size, next: curr });
+        if prev.is_null() {
+            self.set_free_list_head(new_block);
+        } else {
+            (*prev).next = new_block;
+        }
+
+        if !curr.is_null() && new_addr + (*new_block).size == curr as usize {
+            (*new_block).size += (*curr).size;
+            (*new_block).next = (*curr).next;
+        }
+
+        if !prev.is_null() && (prev as usize) + (*prev).size == new_addr {
+            (*prev).size += (*new_block).size;
+            (*prev).next = (*new_block).next;
+        }
     }
 }
 
