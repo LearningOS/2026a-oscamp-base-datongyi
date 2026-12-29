@@ -113,7 +113,7 @@ unsafe impl GlobalAlloc for FreeListAllocator {
         while !curr.is_null() {
             let addr = curr as usize;
             let block_size = (*curr).size;
-            if addr % align == 0 && block_size > size {
+            if addr % align == 0 && block_size >= size {
                 let next = (*curr).next;
                 let remainder = block_size - size;
                 if remainder >= core::mem::size_of::<FreeBlock>()
