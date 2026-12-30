@@ -90,12 +90,15 @@ impl<T> RwLock<T> {
         loop {
             let s = self.state.load(Ordering::Acquire);
             if (s & READER_MASK) != 0 || (s & WRITER_HOLDING) != 0 {
+                if (s & WRITER_WAITING) == 0 {
+                    self.state.fetch_or(WRITER_WAITING, Ordering::Release);
+                }
                 core::hint::spin_loop();
                 continue;
             }
             if self
                 .state
-                .compare_exchange(s, s | WRITER_HOLDING, Ordering::AcqRel, Ordering::Acquire)
+                .compare_exchange(s, WRITER_HOLDING, Ordering::AcqRel, Ordering::Acquire)
                 .is_ok()
             {
                 return RwLockWriteGuard { lock: self };
@@ -155,7 +158,9 @@ impl<T> DerefMut for RwLockWriteGuard<'_, T> {
 // Clear writer bits so lock is free: self.lock.state.fetch_and(!(WRITER_HOLDING | WRITER_WAITING), Ordering::Release)
 impl<T> Drop for RwLockWriteGuard<'_, T> {
     fn drop(&mut self) {
-        self.lock.state.fetch_and(!WRITER_HOLDING, Ordering::Release);
+        self.lock
+            .state
+            .fetch_and(!(WRITER_HOLDING | WRITER_WAITING), Ordering::Release);
     }
 }
 
