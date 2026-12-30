@@ -63,6 +63,12 @@ impl FdTable {
     ///
     /// Prefers reusing the smallest closed fd number; if no free slot, appends to the end.
     pub fn alloc(&mut self, file: Arc<dyn File>) -> usize {
+        for (fd, slot) in self.entries.iter_mut().enumerate() {
+            if slot.is_none() {
+                *slot = Some(file);
+                return fd;
+            }
+        }
         let fd = self.entries.len();
         self.entries.push(Some(file));
         fd
