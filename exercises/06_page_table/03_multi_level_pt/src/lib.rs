@@ -152,8 +152,10 @@ impl Sv39PageTable {
             }
             if pte & (PTE_R | PTE_W | PTE_X) != 0 {
                 let leaf_ppn = pte >> PPN_SHIFT;
-                let offset = va & 0xFFF;
-                return TranslateResult::Ok((leaf_ppn << 12) | offset);
+                let offset_bits = 12 + level * 9;
+                let offset_mask = (1u64 << offset_bits) - 1;
+                let pa = ((leaf_ppn << 12) & !offset_mask) | (va & offset_mask);
+                return TranslateResult::Ok(pa);
             }
             ppn = pte >> PPN_SHIFT;
         }
